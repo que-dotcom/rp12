@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gym Growth RPG – 8部位×7レベル 画像＆長編物語版</title>
+<style>
+  :root{--bg:#0e0f12;--panel:#181a20;--panel2:#13151b;--line:#2a2f3a;--text:#e9eef2;--muted:#a8b3c7}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto}
+  header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#12141a}
+  header h1{margin:0;font-size:16px} header .actions{display:flex;gap:8px} button{background:#232733;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer}
+  main{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;max-width:1200px;margin:16px auto;padding:0 16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .grid{display:grid;gap:8px}
+  .three{grid-template-columns:repeat(3,1fr)}
+  .log{height:220px;overflow:auto;background:var(--panel2);border:1px dashed var(--line);padding:10px;border-radius:10px;font-size:14px;line-height:1.6}
+  table{width:100%;border-collapse:collapse;font-size:14px} th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+  .jobs .job{display:flex;justify-content:space-between;align-items:center;background:var(--panel2);border:1px solid var(--line);padding:8px;border-radius:10px;margin:6px 0}
+  .hint{font-size:12px;color:var(--muted)} .sep{height:1px;background:var(--line);margin:10px 0}
+  /* Modal */
+  .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal{width:min(980px,94vw);max-height:88vh;overflow:auto;background:#111319;border:1px solid var(--line);border-radius:16px}
+  .modal header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .modal .content{display:grid;grid-template-columns:360px 1fr;gap:12px;padding:12px}
+  .modal img{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#0c0d10;object-fit:contain}
+  .story{white-space:pre-wrap;line-height:1.9}
+  /* Managers */
+  .mgr-grid{display:grid;gap:8px}
+  .row{display:grid;grid-template-columns:130px 1fr auto;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);padding:8px;border-radius:10px}
+  .row img{width:100%;height:80px;object-fit:cover;border:1px solid var(--line);border-radius:8px}
+  textarea{width:100%;min-height:160px;background:#0f1116;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}
+  @media (max-width:900px){ main{grid-template-columns:1fr} .modal .content{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gym Growth RPG – 部位×レベルに固定長編を紐づけ</h1>
+  <div class="actions">
+    <button id="btnSave">保存</button>
+    <button id="btnLoad">読み込み</button>
+    <button id="btnReset">最初から</button>
+    <button id="btnImgMgr">画像管理</button>
+    <button id="btnStoryMgr">物語管理</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>トレーニング</h2>
+    <div class="grid three">
+      <button data-ex="dumbbellCurl">ダンベルカール（上腕二頭筋）</button>
+      <button data-ex="dips">ディップス（上腕三頭筋）</button>
+      <button data-ex="situp">シットアップ（腹直筋）</button>
+      <button data-ex="sideCrunch">サイドクランチ（腹斜筋）</button>
+      <button data-ex="legPress">レッグプレス（大腿四頭筋）</button>
+      <button data-ex="jumpSquat">ジャンピングスクワット（ふくらはぎ）</button>
+      <button data-ex="deadlift">デッドリフト（背筋）</button>
+      <button data-ex="benchPress">ベンチプレス（胸筋）</button>
+    </div>
+    <div class="sep"></div>
+    <h2>ログ</h2>
+    <div id="log" class="log"></div>
+    <div class="sep"></div>
+    <button id="btnSleep">睡眠（翌日へ）</button>
+    <span class="hint">※ 睡眠：エネルギー全回復・疲労軽減・所持金が$5未満なら最低保証$5。</span>
+  </section>
+
+  <aside>
+    <section class="panel">
+      <h2>ステータス</h2>
+      <table>
+        <tbody>
+          <tr><td>Day</td><td id="stDay">1</td></tr>
+          <tr><td>エネルギー</td><td id="stEnergy">100</td></tr>
+          <tr><td>疲労</td><td id="stFatigue">0</td></tr>
+          <tr><td>所持金</td><td id="stMoney">$20</td></tr>
+        </tbody>
+      </table>
+      <div class="sep"></div>
+      <table id="muscleTable">
+        <thead><tr><th>部位</th><th>Lv</th><th>XP</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <section class="panel jobs">
+      <h2>仕事</h2>
+      <div class="job"><div>カフェ早番 <span class="hint">+$18 / EN-15 / F+10</span></div><button data-job="cafe">働く</button></div>
+      <div class="job"><div>ジム受付 <span class="hint">+$14 / EN-10 / F+6</span></div><button data-job="front">働く</button></div>
+      <div class="job"><div>デスク作業 <span class="hint">+$12 / EN-8 / F+5</span></div><button data-job="desk">働く</button></div>
+      <div class="job"><div>トレーナー見習い <span class="hint">+$22 / EN-20 / F+14</span></div><button data-job="assistant">働く</button></div>
+    </section>
+  </aside>
+</main>
+
+<!-- Level Story Modal -->
+<div id="storyBackdrop" class="backdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <header><div id="storyTitle">成長の瞬間</div><button id="btnCloseStory">閉じる</button></header>
+    <div class="content">
+      <img id="storyImg" alt="成長イメージ">
+      <div class="story" id="storyText"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Image Manager -->
+<div id="imgBackdrop" class="backdrop">
+  <div class="modal">
+    <header><div>画像管理（部位×レベル 1〜7）</div><button id="btnCloseImg">閉じる</button></header>
+    <div class="content" style="display:block">
+      <div id="imgGrid" class="mgr-grid"></div>
+      <div style="padding:10px">
+        <button id="btnClearImgs">すべて削除</button>
+        <span class="hint">※ 画像はローカル保存（外部送信なし）</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Story Manager -->
+<div id="storyMgrBackdrop" class="backdrop">
+  <div class="modal">
+    <header><div>物語管理（CSV/JSONで一括出し入れ）</div><button id="btnCloseStoryMgr">閉じる</button></header>
+    <div class="content" style="display:block">
+      <div style="padding:10px">
+        <p class="hint">CSV形式：<code>part,level,text</code>（part は biceps/triceps/rectus/oblique/quads/calves/back/chest）</p>
+        <textarea id="storyInput" placeholder="ここにCSVまたはJSON（{part,level,text}の配列）を貼り付け → インポート"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnImportCSV">CSVインポート</button>
+          <button id="btnImportJSON">JSONインポート</button>
+          <button id="btnExportJSON">JSONエクスポート</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 定義 ============ */
+const MUSCLES = {
+  biceps:{label:'上腕二頭筋', ex:'ダンベルカール'},
+  triceps:{label:'上腕三頭筋', ex:'ディップス'},
+  rectus:{label:'腹直筋', ex:'シットアップ'},
+  oblique:{label:'腹斜筋', ex:'サイドクランチ'},
+  quads:{label:'大腿四頭筋', ex:'レッグプレス'},
+  calves:{label:'ふくらはぎ', ex:'ジャンピングスクワット'},
+  back:{label:'背筋', ex:'デッドリフト'},
+  chest:{label:'胸筋', ex:'ベンチプレス'},
+};
+const EXERCISE_MAP = {
+  dumbbellCurl:'biceps', dips:'triceps', situp:'rectus', sideCrunch:'oblique',
+  legPress:'quads', jumpSquat:'calves', deadlift:'back', benchPress:'chest'
+};
+const COST_EX  = {energy:14, fatigue:10, money:2};
+const JOBS = {
+  cafe:{money:+18,energy:-15,fatigue:+10,msg:'朝のラッシュを丁寧に回しきった。'},
+  front:{money:+14,energy:-10,fatigue:+6,msg:'会員対応で笑顔と名前を覚えた。'},
+  desk:{money:+12,energy:-8,fatigue:+5,msg:'資料整理で肩回りをいたわりつつ集中。'},
+  assistant:{money:+22,energy:-20,fatigue:+14,msg:'補助に入り安全第一で現場を支えた。'}
+};
+/* レベル閾値：1レベルあたり必要XP */
+const XP_PER_LEVEL = 2; // 2回やると1レベル上がるイメージ
+const MAX_LEVEL = 7;
+
+/* ============ セーブ ============ */
+const DEFAULT = {
+  day:1, energy:100, fatigue:0, money:20,
+  muscles:Object.fromEntries(Object.keys(MUSCLES).map(k=>[k,{level:0,xp:0,shown:[]} ])),
+  images:{}, // images[part][level] = dataURL
+  stories:{} // stories[part][level] = text
+};
+let state = load() || structuredClone(DEFAULT);
+function save(){ localStorage.setItem('gym_grow_v2', JSON.stringify(state)); }
+function load(){ try{ return JSON.parse(localStorage.getItem('gym_grow_v2')); }catch{ return null; } }
+
+/* ============ UI共通 ============ */
+const $ = s=>document.querySelector(s);
+function log(msg){ const p=document.createElement('p'); p.textContent=msg; $('#log').prepend(p); }
+function clamp(v,min,max){ return Math.max(min, Math.min(max,v)); }
+function refresh(){
+  $('#stDay').textContent = state.day;
+  $('#stEnergy').textContent = state.energy;
+  $('#stFatigue').textContent = state.fatigue;
+  $('#stMoney').textContent = '$'+state.money;
+  const tb = $('#muscleTable tbody'); tb.innerHTML='';
+  for(const key of Object.keys(MUSCLES)){
+    const m=state.muscles[key];
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${MUSCLES[key].label}</td><td>${m.level}</td><td>${m.xp}/${XP_PER_LEVEL}</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+/* ============ 画像管理 ============ */
+const imgBackdrop = $('#imgBackdrop');
+const imgGrid = $('#imgGrid');
+function openImgMgr(){
+  imgGrid.innerHTML='';
+  for(const part of Object.keys(MUSCLES)){
+    for(let lv=1; lv<=MAX_LEVEL; lv++){
+      const row=document.createElement('div'); row.className='row';
+      const img=document.createElement('img');
+      const url = state.images?.[part]?.[lv] || '';
+      if(url) img.src=url;
+      const label=document.createElement('div');
+      label.innerHTML=`<strong>${MUSCLES[part].label}</strong><br><span class="hint">Lv ${lv} 画像</span>`;
+      const ctr=document.createElement('div');
+      const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
+      const del=document.createElement('button'); del.textContent='削除';
+      ctr.appendChild(inp); ctr.appendChild(del);
+      row.appendChild(img); row.appendChild(label); row.appendChild(ctr);
+      imgGrid.appendChild(row);
+      inp.addEventListener('change', e=>{
+        const f=e.target.files?.[0]; if(!f) return;
+        const r=new FileReader();
+        r.onload=ev=>{
+          state.images[part] ||= {};
+          state.images[part][lv] = ev.target.result;
+          img.src = ev.target.result;
+          save();
+        }; r.readAsDataURL(f);
+      });
+      del.addEventListener('click', ()=>{
+        if(state.images?.[part]?.[lv]){ delete state.images[part][lv]; save(); img.removeAttribute('src'); }
+      });
+    }
+  }
+  imgBackdrop.style.display='flex';
+}
+function closeImgMgr(){ imgBackdrop.style.display='none'; }
+$('#btnImgMgr').addEventListener('click', openImgMgr);
+$('#btnCloseImg').addEventListener('click', closeImgMgr);
+$('#btnClearImgs').addEventListener('click', ()=>{ state.images={}; save(); openImgMgr(); });
+
+/* ============ 物語：内蔵のデモ（固定文） ============ */
+/* ここに“固定で貼る”長編を入れておく。ユーザーが後からインポートで上書き可能。 */
+const BUILTIN_STORIES = {
+  /* --- 上腕二頭筋 Lv1（2000字超・固定稿） --- */
+  biceps:{
+    1:
+`［ラックからダンベルを一対。グリップのローレットに掌の古い擦り傷が軽く引っ掛かる。金属の冷たさが今日の緊張と混ざって、指の腹を静かに目覚めさせる。］
+「最初の一回で、今日の私の速度を決める。焦らない。逃げない。ちゃんと聴く」
+
+足幅は腰幅。土踏まずの上に重心。膝は軽く緩め、骨盤を立て、脊柱を長く伸ばす。肩を下げ、肩甲骨はわずかに内転。肘は体側――けれど押しつけない。動くのは“肘の蝶番”だけ。上腕二頭筋の短頭と長頭、それぞれが作る二本の走行を、頭の中で重ね合わせる。形のことは考えない。いまは「力の通り道」だけを考える。
+
+吸う。止める。［肘をほどくように、前腕がゆっくり傾く。］トップで一拍。二頭の腹が掌側に押し返してくる。皮膚の下から静脈が細く立ち上がる。吐きながら、早すぎない速度で降ろす。床につけない。張力を保ったまま、次へ移る。最初の五回は、儀式だ。フォームを体の奥へ沈める工程。六回目から、言葉が少なくなる。音楽が遠くなって、息の行き来だけが耳のそばに残る。
+
+「いいよ、そのまま。肩を上げない。肘を前に逃さない――そう、そこで止める」
+
+鏡の中、顔つきがわずかに変わっている。いつもより目尻がやわらかい。緊張ではなく集中の色。自分に厳しい声が、今日は少しだけ優しい。厳しさは強度ではなく、正確さの別名だと知っているから。［トップで三呼吸に一度、止めを1.5拍に伸ばす］と、二頭の峰が“形”ではなく“方向性”として立ち上がる。上腕の前面で、繊維が合流し、一本の線になって肘を引き上げる。
+
+九回目、前腕屈筋群が助けに来る気配。手首を寝かせたくなる衝動を、拇指球の押圧で受け流す。十回目、体幹の緊張を逃さずに、肘が空間の一点に釘付けになったまま、前腕だけが虹を描く。［そっと降ろして、床につけず静止。］内側で“燃える”のではなく“熱が寄る”。痛みではない。線が濃くなる気配。皮膚の下から「ここにいる」と自己紹介してくる。
+
+二セット目。重量をわずかに上げる。フォームの約束を破らない範囲で、勇気をほんのひとかけらだけ追加する。反復の途中、ふと気づく。私はいつからか、練習の「うまくいかなさ」を嫌わなくなっていた。むしろ歓迎している。上がらない一回。ぶれてしまう肘。握り直し。そういう誤差が、芯を太くしていくと知っているからだ。［肩を一度だけすっと落とし、胸骨を天井へわずかに押し上げる］――そのわずかな調整で、力の矢印が肘へ一直線に通る。
+
+「ねえ見て、ほら……」と、誰もいないのに小さくつぶやく。力を入れずに腕を下げているだけで、上腕前面がとても静かな“丸み”を帯びている。誇張ではない。けれど確実な、厚みの予告。汗が肘窩を伝い、手首で小さな輪を作る。タオルで拭う手つきが、いつもより丁寧だ。自分に触れる所作が変わると、言葉遣いも変わる。「できない」ではなく「まだ薄い」。否定は減り、比較は“昨日の私”に限定される。
+
+最後のセットは、レストポーズを挟む。失敗寸前で三呼吸だけ置き、もう一回だけ上げる。軽い震え。歯を食いしばらず、舌の位置を上顎に置いて呼吸を通す。脳が静かになる。［トップで1秒止め、降ろし3秒。］終わらせ方を丁寧にしたい。重さを落とさず、置く。音を立てず、返す。元の場所に帰すという約束を守る。その小さな倫理が、なぜだか心を落ち着かせる。
+
+ラックに戻した手のひらを見つめる。赤みが残り、ローレットの刻みが薄く転写されている。「今日の線は、昨日よりひとつ濃い」。口に出して言うと、体が納得する。姿勢が高くなる。肩幅が、ほんの少し広がったみたいに感じる。歩き出すと、ボトルを握る指に心地よい重さが残っている。日常の“持つ”“運ぶ”“差し出す”という動詞たちが、これから少しずつ変わっていく予感。
+
+［ストレッチで肘窩を開き、前腕の回外・回内をやさしく通す。肩を後ろへ二周、前へ一周。水を三口。深呼吸。］
+鏡の前にもう一度立つ。私は微笑まない。にやけもしない。ただ、目の奥でうなずく。ここに来るたび、私は私の機嫌を自分でとれるようになっていく。誰かの評価じゃなく、私の反復で、私の線を濃くする。  
+「また明日。――ううん、また“次の私”」  
+
+ジムのドアを押すと、外気が火照りをさらっていく。肘から先に残る重さが、帰り道のテンポを決める。信号で立ち止まる。姿勢が崩れない。スマホを取り出す手首が安定している。小さな場面がいくつも、今日の反復と繋がっていく。私は知っている。上腕二頭筋は“飾り”じゃない。私の未来を掴むための、最前線だ。`
+  }
+  /* 他レベル・他部位は未設定。インポートで埋める */
+};
+
+/* ============ 物語の取得（内蔵→ユーザー保存→未設定） ============ */
+function getStory(part, level){
+  // 優先度：ユーザー保存 > 内蔵 > 未設定
+  if(state.stories?.[part]?.[level]) return state.stories[part][level];
+  if(BUILTIN_STORIES?.[part]?.[level]) return BUILTIN_STORIES[part][level];
+  return `（${MUSCLES[part].label} Lv${level} の物語は未設定です。「物語管理」でインポートしてください）`;
+}
+
+/* ============ ストーリー表示 ============ */
+const storyBackdrop = $('#storyBackdrop');
+function showStory(part, level){
+  $('#storyTitle').textContent = `${MUSCLES[part].label} Lv${level}：成長の瞬間`;
+  const url = state.images?.[part]?.[level] || '';
+  const img = $('#storyImg'); if(url){ img.src=url; img.alt=`${MUSCLES[part].label} Lv${level}`; } else { img.removeAttribute('src'); img.alt='（画像未設定）'; }
+  $('#storyText').textContent = getStory(part, level);
+  storyBackdrop.style.display='flex';
+}
+$('#btnCloseStory').addEventListener('click', ()=>storyBackdrop.style.display='none');
+
+/* ============ 物語管理（CSV/JSON） ============ */
+const storyMgrBackdrop = $('#storyMgrBackdrop');
+$('#btnStoryMgr').addEventListener('click', ()=>{ storyMgrBackdrop.style.display='flex'; $('#storyInput').value=''; });
+$('#btnCloseStoryMgr').addEventListener('click', ()=> storyMgrBackdrop.style.display='none');
+
+function ensureStories(){ if(!state.stories) state.stories={}; for(const p of Object.keys(MUSCLES)){ state.stories[p] ||= {}; } }
+function importJSON(){
+  try{
+    const data = JSON.parse($('#storyInput').value.trim());
+    ensureStories();
+    for(const item of data){
+      if(!item || !item.part || !item.level || !item.text) continue;
+      if(!MUSCLES[item.part]) continue;
+      const lv = Number(item.level); if(!(lv>=1 && lv<=MAX_LEVEL)) continue;
+      state.stories[item.part][lv] = String(item.text);
+    }
+    save(); refresh(); alert('JSONインポート完了');
+  }catch(e){ alert('JSONの読み込みに失敗：'+e.message); }
+}
+function importCSV(){
+  const raw = $('#storyInput').value;
+  const lines = raw.split(/\r?\n/).filter(s=>s.trim().length);
+  ensureStories();
+  for(const line of lines){
+    const m = line.match(/^(\w+)\s*,\s*(\d+)\s*,\s*([\s\S]+)$/);
+    if(!m) continue;
+    const part = m[1], level = Number(m[2]), text = m[3];
+    if(!MUSCLES[part] || !(level>=1 && level<=MAX_LEVEL)) continue;
+    state.stories[part][level] = text;
+  }
+  save(); refresh(); alert('CSVインポート完了');
+}
+function exportJSON(){
+  ensureStories();
+  const arr=[];
+  for(const p of Object.keys(MUSCLES)){
+    for(let lv=1; lv<=MAX_LEVEL; lv++){
+      const text = state.stories?.[p]?.[lv] || (BUILTIN_STORIES?.[p]?.[lv] || '');
+      if(text) arr.push({part:p, level:lv, text});
+    }
+  }
+  const blob = new Blob([JSON.stringify(arr,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='stories.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+$('#btnImportJSON').addEventListener('click', importJSON);
+$('#btnImportCSV').addEventListener('click', importCSV);
+$('#btnExportJSON').addEventListener('click', exportJSON);
+
+/* ============ 行動：仕事/睡眠/筋トレ ============ */
+function trySpend(cost){
+  if(state.energy < cost.energy){ log('エネルギー不足：まずは休もう。'); return false; }
+  if(state.money  < cost.money ){ log('所持金不足：仕事で稼ごう。'); return false; }
+  state.energy = clamp(state.energy - cost.energy, 0, 100);
+  state.fatigue = clamp(state.fatigue + cost.fatigue, 0, 100);
+  state.money  = Math.max(0, state.money - cost.money);
+  return true;
+}
+function gainXP(part, amount=1){
+  const m = state.muscles[part];
+  if(m.level >= MAX_LEVEL) return;
+  m.xp += amount;
+  if(m.xp >= XP_PER_LEVEL){
+    m.xp = 0;
+    m.level += 1;
+    log(`${MUSCLES[part].ex}：${MUSCLES[part].label} が Lv${m.level} に成長！`);
+    // レベル毎に一度だけストーリーを表示
+    if(!m.shown.includes(m.level)){
+      m.shown.push(m.level);
+      showStory(part, m.level);
+    }
+  }
+}
+function doExercise(key){
+  const part = EXERCISE_MAP[key]; if(!part) return;
+  if(!trySpend(COST_EX)) return;
+  gainXP(part, 1);
+  log(`${MUSCLES[part].ex}を丁寧にこなした。`);
+  refresh(); save();
+}
+function doJob(key){
+  const j=JOBS[key]; if(!j) return;
+  if(state.energy + j.energy < 0){ log('体力が足りず働けない。'); return; }
+  state.money += j.money;
+  state.energy = clamp(state.energy + j.energy, 0, 100);
+  state.fatigue = clamp(state.fatigue + j.fatigue, 0, 100);
+  log(`仕事：${j.msg} +$${j.money}`);
+  refresh(); save();
+}
+function sleep(){
+  state.day += 1;
+  state.energy = 100;
+  state.fatigue = clamp(state.fatigue - 20, 0, 100);
+  if(state.money < 5){ state.money = 5; log('翌朝の最低保証 $5 を受け取った。'); }
+  log('よく眠って回復した。新しい一日へ。');
+  refresh(); save();
+}
+
+/* ============ 初期化 ============ */
+for(const b of document.querySelectorAll('[data-ex]')) b.addEventListener('click', ()=>doExercise(b.dataset.ex));
+for(const b of document.querySelectorAll('[data-job]')) b.addEventListener('click', ()=>doJob(b.dataset.job));
+$('#btnSleep').addEventListener('click', sleep);
+$('#btnSave').addEventListener('click', ()=>{ save(); log('保存しました'); });
+$('#btnLoad').addEventListener('click', ()=>{ const s=load(); if(s){ state=s; log('読み込みました'); refresh(); } else log('セーブがありません'); });
+$('#btnReset').addEventListener('click', ()=>{ if(confirm('最初からにしますか？')){ state=structuredClone(DEFAULT); save(); refresh(); log('新しい旅を始めた。'); } });
+
+$('#btnImgMgr').addEventListener('click', openImgMgr);
+$('#btnStoryMgr').addEventListener('click', ()=> storyMgrBackdrop.style.display='flex');
+refresh(); log('「物語管理」から 8部位×7レベルの固定台本を一括インポートできます。');
+</script>
+</body>
+</html>
